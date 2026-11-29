@@ -253,6 +253,7 @@ export class Agent {
     } catch (err) {
       if (!(err instanceof KillSwitchError)) throw err;
       summary.halted = true;
+      trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: [] });
     } finally {
       this.saveState(state);
       trace.log('run.end', {
