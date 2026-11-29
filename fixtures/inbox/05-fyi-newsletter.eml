@@ -1,0 +1,18 @@
+From: Northwind News <news@northwind.example>
+To: owner@example.com
+Subject: November product update
+Date: Sat, 28 Nov 2026 18:00:00 +0000
+Message-ID: <news-nov@northwind.example>
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+Our November release is out. Highlights:
+
+- Faster export for large projects
+- Two bug fixes in the reporting module
+- A new template gallery
+
+Full notes are on our website.
+
+The Northwind team

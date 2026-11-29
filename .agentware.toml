@@ -1,0 +1,7 @@
+# Agentware hackathon submission metadata
+name = "NightSteward"
+track = "T1"
+track_name = "Inbox & Calendar"
+pitch = "An inbox & calendar agent you can leave running overnight: it books, replies and files on its own — and its guardrails, kill switch and audit trail are enforced in code, not in prompts."
+stack = "Node.js (>=20), zero dependencies, deterministic planner with optional LLM adapter"
+license = "MIT"

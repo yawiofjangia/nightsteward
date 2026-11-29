@@ -1,0 +1,11 @@
+# Secrets — never committed (see SAFETY.md)
+.env
+
+# Runtime workspaces (state created by runs; seeded from fixtures/)
+sandbox/
+demo-workspace/
+*.log
+
+# OS / editor noise
+.DS_Store
+node_modules/

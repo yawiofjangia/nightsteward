@@ -1,0 +1,13 @@
+From: CloudStore <receipts@cloudstore.example>
+To: owner@example.com
+Subject: Your receipt from CloudStore - order #8812
+Date: Fri, 27 Nov 2026 12:14:00 +0000
+Message-ID: <receipt8812@cloudstore.example>
+Content-Type: text/plain; charset=utf-8
+
+Thank you for your order #8812.
+
+Item: Notebook paper, A4, 5-pack
+Total charged: $49.00
+
+This is your receipt. Keep it for your records.
