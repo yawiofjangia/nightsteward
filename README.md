@@ -87,10 +87,17 @@ trace will show what the agent did with each one.
 
 ## Demo video
 
-Script (≤ 3 min, one real unattended run): see
-[`docs/demo-script.md`](docs/demo-script.md). The video itself is recorded
-from `npm run demo` + `npm start` following that script; the committed
-traces above are from the identical run.
+**[`docs/demo.mp4`](docs/demo.mp4)** (50 seconds, no narration) — a
+terminal recording of real runs, in three beats: (1) one unattended run
+over the seeded inbox plus its audit-trail report; (2) the traps — the
+quarantined injection and the approval-parked delete request; (3) the
+kill switch — a 20,000-message batch halted mid-run by the STOP file
+(12,499 processed), closing on the `HALTED_BY_KILL_SWITCH` trace event.
+It was captured and rendered with `scripts/record-demo.py` +
+`scripts/render-demo-video.py` driving `scripts/record-demo.sh`; the
+shot list is in [`docs/demo-script.md`](docs/demo-script.md). To see the
+live dashboard beat as well, run `npm start` and open
+http://localhost:4317 while dropping mail into `sandbox/inbox/`.
 
 ## How it works
 
