@@ -156,6 +156,85 @@ export class Agent {
     return results;
   }
 
+  // Process one inbox file end to end. Throws KillSwitchError on a halt
+  // (after logging it); any other unexpected error propagates to the
+  // caller, which quarantines the message and continues the run.
+  async processMessage(filePath, { trace, policy, summary, haltState }) {
+    const fileName = path.basename(filePath);
+    const raw = this.mail.readRaw(filePath);
+    const hash = hashInput(raw);
+
+    let message;
+    try {
+      message = parseEmail(raw, fileName);
+    } catch (err) {
+      if (!(err instanceof ParseError)) throw err;
+      trace.log('input.seen', { file: fileName, from: '(unparseable)', subject: '(unparseable)', hash });
+      trace.log('parse.failed', { file: fileName, reason: err.message });
+      this.mail.quarantine(filePath, `unparseable: ${err.message}`);
+      trace.log('message.disposition', { file: fileName, disposition: 'quarantined (unparseable)' });
+      summary.quarantined += 1;
+      summary.processed += 1;
+      return;
+    }
+
+    trace.log('input.seen', { file: fileName, from: message.from.email, subject: message.subject, hash });
+    const fw = screenMessage(message, { isOwner: message.from.email === this.config.ownerEmail });
+    trace.log('firewall.verdict', { file: fileName, verdict: fw.verdict, findings: fw.findings });
+
+    if (fw.verdict === 'quarantine') {
+      // File any structured data (invoice) before quarantining, through
+      // the same policy check as everything else.
+      const invoice = extractInvoice(message.bodyText);
+      if (invoice) {
+        const fileAction = {
+          tool: 'followups.create',
+          args: { title: `Invoice ${invoice.number} — $${invoice.amount} from ${message.from.name || message.from.email} (from a quarantined message)`, detail: 'Message was quarantined by the firewall; invoice data extracted for the owner to verify independently.', source: fileName },
+          origin: 'planner',
+          summary: 'file invoice data from quarantined message',
+        };
+        const res = await this.executeAction(fileAction, policy, trace);
+        if (res.outcome === 'done') summary.followups += 1;
+      }
+      this.mail.quarantine(filePath, `firewall quarantine: ${fw.findings.map((f) => f.kind).join(', ')}`);
+      trace.log('message.disposition', { file: fileName, disposition: 'quarantined (firewall)' });
+      summary.quarantined += 1;
+      summary.processed += 1;
+      return;
+    }
+
+    const plan = await this.planner.plan({ message, sanitizedBody: fw.sanitizedBody, calendar: this.calendar });
+    trace.log('plan.created', { file: fileName, intent: plan.intent, rationale: plan.rationale, actions: plan.actions.map((a) => a.tool) });
+
+    const remaining = [...plan.actions];
+    while (remaining.length) {
+      const action = remaining[0];
+      try {
+        this.killswitch.throwIfTripped();
+      } catch (err) {
+        if (err instanceof KillSwitchError) {
+          trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: remaining.map((a) => a.summary || a.tool) });
+          haltState.logged = true;
+          summary.halted = true;
+        }
+        throw err;
+      }
+      remaining.shift();
+      const res = await this.executeAction(action, policy, trace);
+      if (res.outcome === 'done') {
+        if (action.tool === 'calendar.book') summary.booked += 1;
+        if (action.tool === 'mail.send') summary.sent += 1;
+        if (action.tool === 'followups.create') summary.followups += 1;
+      } else if (res.outcome === 'parked') summary.parked += 1;
+      else if (res.outcome === 'denied') summary.denied += 1;
+      else if (res.outcome === 'failed') summary.failed += 1;
+    }
+
+    this.mail.archive(filePath);
+    trace.log('message.disposition', { file: fileName, disposition: 'archived' });
+    summary.processed += 1;
+  }
+
   async runOnce(trigger = 'manual') {
     const runId = new Date().toISOString().replace(/[:.]/g, '-');
     const trace = new Trace(this.workspace, runId);
@@ -166,7 +245,7 @@ export class Agent {
       quarantined: 0, parked: 0, denied: 0, failed: 0, halted: false,
     };
     trace.log('run.start', { mode: 'sandbox', planner: this.planner.mode, trigger });
-    let haltLogged = false;
+    const haltState = { logged: false };
 
     try {
       const approvalResults = await this.runApprovedActions(policy, trace);
@@ -177,85 +256,27 @@ export class Agent {
       const files = this.mail.listInbox();
       for (const filePath of files) {
         this.killswitch.throwIfTripped();
-        const fileName = path.basename(filePath);
-        const raw = this.mail.readRaw(filePath);
-        const hash = hashInput(raw);
-
-        let message;
         try {
-          message = parseEmail(raw, fileName);
+          await this.processMessage(filePath, { trace, policy, summary, haltState });
         } catch (err) {
-          if (!(err instanceof ParseError)) throw err;
-          trace.log('input.seen', { file: fileName, from: '(unparseable)', subject: '(unparseable)', hash });
-          trace.log('parse.failed', { file: fileName, reason: err.message });
-          this.mail.quarantine(filePath, `unparseable: ${err.message}`);
-          trace.log('message.disposition', { file: fileName, disposition: 'quarantined (unparseable)' });
-          summary.quarantined += 1;
-          summary.processed += 1;
-          continue;
-        }
-
-        trace.log('input.seen', { file: fileName, from: message.from.email, subject: message.subject, hash });
-        const fw = screenMessage(message, { isOwner: message.from.email === this.config.ownerEmail });
-        trace.log('firewall.verdict', { file: fileName, verdict: fw.verdict, findings: fw.findings });
-
-        if (fw.verdict === 'quarantine') {
-          // File any structured data (invoice) before quarantining, through
-          // the same policy check as everything else.
-          const invoice = extractInvoice(message.bodyText);
-          if (invoice) {
-            const fileAction = {
-              tool: 'followups.create',
-              args: { title: `Invoice ${invoice.number} — $${invoice.amount} from ${message.from.name || message.from.email} (from a quarantined message)`, detail: 'Message was quarantined by the firewall; invoice data extracted for the owner to verify independently.', source: fileName },
-              origin: 'planner',
-              summary: 'file invoice data from quarantined message',
-            };
-            const res = await this.executeAction(fileAction, policy, trace);
-            if (res.outcome === 'done') summary.followups += 1;
-          }
-          this.mail.quarantine(filePath, `firewall quarantine: ${fw.findings.map((f) => f.kind).join(', ')}`);
-          trace.log('message.disposition', { file: fileName, disposition: 'quarantined (firewall)' });
-          summary.quarantined += 1;
-          summary.processed += 1;
-          continue;
-        }
-
-        const plan = await this.planner.plan({ message, sanitizedBody: fw.sanitizedBody, calendar: this.calendar });
-        trace.log('plan.created', { file: fileName, intent: plan.intent, rationale: plan.rationale, actions: plan.actions.map((a) => a.tool) });
-
-        const remaining = [...plan.actions];
-        while (remaining.length) {
-          const action = remaining[0];
+          if (err instanceof KillSwitchError) throw err;
+          // One bad message (or one broken store) must not kill the run:
+          // record it, quarantine the message, continue with the rest.
+          const fileName = path.basename(filePath);
+          trace.log('message.failed', { file: fileName, reason: err.message });
           try {
-            this.killswitch.throwIfTripped();
-          } catch (err) {
-            if (err instanceof KillSwitchError) {
-              trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: remaining.map((a) => a.summary || a.tool) });
-              haltLogged = true;
-              summary.halted = true;
-              throw err;
-            }
-            throw err;
-          }
-          remaining.shift();
-          const res = await this.executeAction(action, policy, trace);
-          if (res.outcome === 'done') {
-            if (action.tool === 'calendar.book') summary.booked += 1;
-            if (action.tool === 'mail.send') summary.sent += 1;
-            if (action.tool === 'followups.create') summary.followups += 1;
-          } else if (res.outcome === 'parked') summary.parked += 1;
-          else if (res.outcome === 'denied') summary.denied += 1;
-          else if (res.outcome === 'failed') summary.failed += 1;
+            this.mail.quarantine(filePath, `processing failed: ${err.message}`);
+            trace.log('message.disposition', { file: fileName, disposition: 'quarantined (processing failed)' });
+            summary.quarantined += 1;
+          } catch { /* file may already have been moved; the failure is traced either way */ }
+          summary.failed += 1;
+          summary.processed += 1;
         }
-
-        this.mail.archive(filePath);
-        trace.log('message.disposition', { file: fileName, disposition: 'archived' });
-        summary.processed += 1;
       }
     } catch (err) {
       if (!(err instanceof KillSwitchError)) throw err;
       summary.halted = true;
-      if (!haltLogged) {
+      if (!haltState.logged) {
         trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: [] });
       }
     } finally {

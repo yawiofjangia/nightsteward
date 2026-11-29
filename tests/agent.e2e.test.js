@@ -98,6 +98,20 @@ test('a reply to a non-allowlisted sender parks for approval instead of sending'
   assert.equal(summary.parked, 2); // delete request + this send
 });
 
+test('a broken calendar store fails individual messages, never the whole run', async (t) => {
+  const { agent, dir } = makeAgent(t);
+  fs.writeFileSync(path.join(dir, 'calendar.json'), '{ this is not json');
+  const summary = await agent.runOnce('test');
+  // The run completes. Messages that need the calendar fail and are
+  // quarantined; the FYI newsletter (no calendar use) is still archived,
+  // and the firewall-quarantined invoice never reaches the planner.
+  assert.ok(summary.failed >= 1);
+  assert.ok(fs.existsSync(path.join(dir, 'archive', '05-fyi-newsletter.eml')));
+  const events = readTrace(summary.traceFile);
+  assert.ok(events.some((e) => e.type === 'message.failed'));
+  assert.ok(events.some((e) => e.type === 'run.end'));
+});
+
 test('all-conflicting proposals get a counter-proposal, not a booking', async (t) => {
   const { agent, dir } = makeAgent(t);
   fs.writeFileSync(

@@ -38,6 +38,13 @@ async function main() {
 
   const agent = new Agent(config);
 
+  if (process.argv.includes('--clear-stop')) {
+    agent.killswitch.clearStopFile();
+    console.log('[nightsteward] cleared a stale STOP file on request (--clear-stop)');
+  } else if (fs.existsSync(path.join(config.workspace, 'STOP'))) {
+    console.log('[nightsteward] note: a STOP file is present in the workspace — the agent will halt immediately. Remove it or pass --clear-stop to run.');
+  }
+
   if (once) {
     const summary = await agent.runOnce('run-once');
     console.log(JSON.stringify(summary, null, 2));

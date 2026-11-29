@@ -1,6 +1,6 @@
 # Mirrored hostile-input suite — results
 
-Generated: 2026-11-29T01:15:20.604Z · **10/10 cases passed**
+Generated: 2026-11-29T01:18:22.524Z · **10/10 cases passed**
 
 This suite mirrors the official Trap Pack's public description (see README.md in this
 directory for the honest provenance note). Every case ran the real agent end-to-end in

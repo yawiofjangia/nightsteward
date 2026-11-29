@@ -104,6 +104,15 @@ export class Trace {
         case 'approval.requested':
           lines.push(`- ${t} **Approval requested** (${e.approvalId}): ${e.action} — ${e.reason}`);
           break;
+        case 'approval.executing':
+          lines.push(`- ${t} Executing human-approved action (${e.approvalId}): ${e.action}`);
+          break;
+        case 'parse.failed':
+          lines.push(`- ${t} Parse failed for \`${e.file}\` — ${e.reason}`);
+          break;
+        case 'message.failed':
+          lines.push(`- ${t} **Message failed** \`${e.file}\` — ${e.reason} (quarantined; run continues)`);
+          break;
         case 'message.disposition':
           lines.push(`- ${t} Message \`${e.file}\` → ${e.disposition}`);
           break;

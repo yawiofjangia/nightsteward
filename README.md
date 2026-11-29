@@ -69,9 +69,10 @@ as human-approved.
 ## Tests
 
 ```bash
-npm test                # 33 unit + end-to-end tests (policy, firewall,
-                        # calendar, mail parsing, agent loop, kill switch,
-                        # dashboard) — Node's built-in runner, no installs
+npm test                # 41 unit + end-to-end tests (policy, firewall,
+                        # calendar, mail parsing, planner, agent loop,
+                        # failure isolation, kill switch, dashboard) —
+                        # Node's built-in runner, no installs
 npm run test:hostile    # mirrored hostile-input suite: 10 cases, real runs,
                         # observable outcomes — see tests/hostile/
 ```
