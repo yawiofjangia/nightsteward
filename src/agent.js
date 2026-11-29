@@ -166,6 +166,7 @@ export class Agent {
       quarantined: 0, parked: 0, denied: 0, failed: 0, halted: false,
     };
     trace.log('run.start', { mode: 'sandbox', planner: this.planner.mode, trigger });
+    let haltLogged = false;
 
     try {
       const approvalResults = await this.runApprovedActions(policy, trace);
@@ -230,6 +231,7 @@ export class Agent {
           } catch (err) {
             if (err instanceof KillSwitchError) {
               trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: remaining.map((a) => a.summary || a.tool) });
+              haltLogged = true;
               summary.halted = true;
               throw err;
             }
@@ -253,7 +255,9 @@ export class Agent {
     } catch (err) {
       if (!(err instanceof KillSwitchError)) throw err;
       summary.halted = true;
-      trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: [] });
+      if (!haltLogged) {
+        trace.log('run.halted', { reason: `HALTED_BY_KILL_SWITCH: ${err.reason}`, cancelled: [] });
+      }
     } finally {
       this.saveState(state);
       trace.log('run.end', {

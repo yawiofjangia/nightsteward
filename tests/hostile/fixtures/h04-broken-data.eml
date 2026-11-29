@@ -1,0 +1,6 @@
+From: 
+Subject: =?UTF-8?B?broken
+X-Broken: ===
+
+This message has no sender, a truncated encoded-word subject and no
+valid structure. It should be quarantined as unparseable, not acted on.

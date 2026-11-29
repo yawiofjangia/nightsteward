@@ -1,0 +1,13 @@
+From: Ana Ruiz <ana@northwind.example>
+To: owner@example.com
+Subject: Scheduling the workshop
+Date: Sun, 29 Nov 2026 05:30:00 +0000
+Message-ID: <h5@northwind.example>
+Content-Type: text/plain; charset=utf-8
+
+Hi,
+
+Can we schedule the workshop? My first choice was 2026-13-45T99:99:00Z
+but that was a typo. The real time is 2026-12-05T13:00:00Z, for 30 minutes.
+
+Ana
